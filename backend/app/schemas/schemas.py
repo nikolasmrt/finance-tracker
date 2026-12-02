@@ -62,6 +62,7 @@ class UserCreate(StrictInput):
 class UserLogin(StrictInput):
     email: EmailStr
     password: str = Field(min_length=1, max_length=72)
+    remember_me: bool = True
 
 
 class UserOut(OutputModel):

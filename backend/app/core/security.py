@@ -66,14 +66,16 @@ async def burn_password_check(password: str) -> None:
 # --- JWT e cookie ---------------------------------------------------------------------
 
 
-def create_access_token(user: User) -> str:
+def create_access_token(user: User, expires_minutes: int | None = None) -> str:
     now = datetime.now(timezone.utc)
+    if expires_minutes is None:
+        expires_minutes = settings.demo_ttl_hours * 60 if user.is_demo else settings.access_token_minutes
     payload = {
         "sub": str(user.id),
         "email": user.email,
         "is_demo": bool(user.is_demo),
         "iat": now,
-        "exp": now + timedelta(minutes=settings.access_token_minutes),
+        "exp": now + timedelta(minutes=expires_minutes),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
@@ -85,16 +87,65 @@ def decode_access_token(token: str) -> dict | None:
         return None
 
 
-def set_auth_cookie(response: Response, user: User) -> None:
+def set_auth_cookie(response: Response, user: User, remember_me: bool = True) -> None:
+    if user.is_demo:
+        minutes = settings.demo_ttl_hours * 60
+        max_age: int | None = minutes * 60
+        expires: datetime | None = datetime.now(timezone.utc) + timedelta(minutes=minutes)
+    elif remember_me:
+        minutes = settings.access_token_minutes
+        max_age = minutes * 60
+        expires = datetime.now(timezone.utc) + timedelta(minutes=minutes)
+    else:
+        minutes = 60 * 24
+        max_age = None
+        expires = None
+
     response.set_cookie(
         key=settings.cookie_name,
-        value=create_access_token(user),
-        max_age=settings.access_token_minutes * 60,
+        value=create_access_token(user, expires_minutes=minutes),
+        max_age=max_age,
+        expires=expires,
         httponly=True,
         secure=settings.cookie_secure,
         samesite="lax",
         path="/",
     )
+
+
+def maybe_refresh_auth_cookie(request: Request, response: Response, user: User) -> bool:
+    """Renova o cookie de sessão de contas reais quando o token atinge o limiar configurado."""
+    if user.is_demo:
+        return False
+    token = request.cookies.get(settings.cookie_name)
+    if not token:
+        return False
+    payload = decode_access_token(token)
+    if not payload:
+        return False
+
+    now = datetime.now(timezone.utc)
+    iat = payload.get("iat")
+    exp = payload.get("exp")
+    if iat is None:
+        set_auth_cookie(response, user, remember_me=True)
+        return True
+
+    issued_at = datetime.fromtimestamp(float(iat), tz=timezone.utc)
+    age_minutes = (now - issued_at).total_seconds() / 60.0
+    if age_minutes >= settings.session_refresh_threshold_minutes:
+        set_auth_cookie(response, user, remember_me=True)
+        return True
+
+    if exp is not None:
+        expires_at = datetime.fromtimestamp(float(exp), tz=timezone.utc)
+        total_span = (expires_at - issued_at).total_seconds()
+        remaining = (expires_at - now).total_seconds()
+        if total_span > 0 and remaining < (total_span / 2):
+            set_auth_cookie(response, user, remember_me=True)
+            return True
+
+    return False
 
 
 def clear_auth_cookie(response: Response) -> None:

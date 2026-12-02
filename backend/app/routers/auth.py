@@ -11,6 +11,7 @@ from app.core.security import (
     get_current_user,
     hash_password,
     limiter,
+    maybe_refresh_auth_cookie,
     set_auth_cookie,
     verify_password,
 )
@@ -61,7 +62,7 @@ async def login_user(
     if user is None or not await verify_password(payload.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Credenciais inválidas. Verifique o e-mail e a senha.")
 
-    set_auth_cookie(response, user)
+    set_auth_cookie(response, user, remember_me=payload.remember_me)
     return {"message": "Login efetuado com sucesso!", "user": user}
 
 
@@ -88,5 +89,11 @@ async def logout_user(response: Response):
 
 
 @router.get("/me", response_model=UserOut)
-async def read_current_user(user: User = Depends(get_current_user)):
+async def read_current_user(
+    request: Request,
+    response: Response,
+    user: User = Depends(get_current_user),
+):
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    maybe_refresh_auth_cookie(request, response, user)
     return user

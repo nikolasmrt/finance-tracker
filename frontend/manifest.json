@@ -1,13 +1,13 @@
 {
-  "name": "FinanceTracker — Gestão Financeira Inteligente",
+  "name": "FinanceTracker — Finanças Simples e Acessíveis",
   "short_name": "FinanceTracker",
-  "description": "Controle financeiro pessoal avançado com previsões analíticas, orçamentos e inteligência offline.",
+  "description": "Controle financeiro pessoal simples, responsivo e acessível com leitura em voz alta, modo simples e funcionamento offline.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#07090e",
-  "theme_color": "#00ffcc",
+  "background_color": "#0c1218",
+  "theme_color": "#2dd4bf",
   "categories": ["finance", "productivity", "utilities"],
   "icons": [
     {
@@ -31,17 +31,17 @@
   ],
   "shortcuts": [
     {
-      "name": "Nova Transação",
-      "short_name": "Adicionar",
-      "description": "Registrar nova receita ou despesa rapidamente",
-      "url": "/#new-tx",
+      "name": "Anotar Movimentação",
+      "short_name": "Anotar",
+      "description": "Registrar uma entrada ou gasto rapidamente",
+      "url": "/#movimentos",
       "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Contas a Vencer",
-      "short_name": "Alertas",
-      "description": "Ver contas próximas e vencidas",
-      "url": "/#bills",
+      "name": "Contas a Pagar",
+      "short_name": "Contas",
+      "description": "Conferir contas próximas do vencimento",
+      "url": "/#inicio",
       "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

@@ -3,504 +3,773 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>FinanceTracker — Controle Financeiro Inteligente</title>
-    <!-- PWA Meta Tags & Icons -->
+    <title>FinanceTracker — Suas Finanças de Forma Simples</title>
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#00f0ff">
+    <meta name="theme-color" content="#2dd4bf">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="FinanceTracker">
     <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
     <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg">
-    <!-- Chart.js para Linha do Tempo e Gráficos -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <link rel="stylesheet" href="./assets/css/variables.css">
     <link rel="stylesheet" href="./assets/css/style.css">
 </head>
-<body class="mobile-tabs-ready">
-    <!-- Região A11y para Leitores de Tela (WCAG 2.1 AA) -->
+<body>
+    <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
     <div id="a11y-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-
-    <!-- Notificações Toast Flutuantes -->
     <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
 
+    <!-- Barra de Reconexão / Cold Start (nunca desloga por queda momentânea) -->
+    <div id="connection-banner" class="connection-banner hidden" role="status" aria-live="polite">
+        <span class="connection-banner-text">
+            <span class="icon-slot" data-icon="wifiOff"></span>
+            <span id="connection-banner-msg">Conectando ao servidor...</span>
+        </span>
+        <button type="button" id="btn-retry-connection" class="btn-secondary btn-sm">
+            <span class="icon-slot" data-icon="refresh"></span>
+            <span>Tentar agora</span>
+        </button>
+    </div>
+
+    <!-- Cabeçalho Unificado -->
     <header class="navbar">
         <div class="logo">
-            <svg class="cyber-logo-icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <path d="M18 2L32 10V26L18 34L4 26V10L18 2Z" fill="url(#cyan-purple-grad)" stroke="#00f0ff" stroke-width="2" stroke-linejoin="round"/>
-                <path d="M18 10L25 14V22L18 26L11 22V14L18 10Z" fill="#030712" stroke="#bd00ff" stroke-width="1.5"/>
-                <circle cx="18" cy="18" r="3" fill="#00f0ff" class="logo-core"/>
-                <defs>
-                    <linearGradient id="cyan-purple-grad" x1="4" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
-                        <stop stop-color="#00f0ff" stop-opacity="0.2"/>
-                        <stop offset="1" stop-color="#bd00ff" stop-opacity="0.3"/>
-                    </linearGradient>
-                </defs>
-            </svg>
-            <h1>Finance<span>Tracker</span> <span class="badge-version">v3.0</span></h1>
+            <span class="brand-mark-slot" data-icon="brandMark" data-icon-class=""></span>
+            <h1 class="logo-title">Finance<span>Tracker</span></h1>
+            <span id="demo-badge-indicator" class="guest-pill hidden">MODO TESTE</span>
         </div>
 
+        <nav class="desktop-nav" aria-label="Áreas principais">
+            <button type="button" class="desktop-nav-item active" data-view-target="inicio">
+                <span class="icon-slot" data-icon="home"></span>
+                <span>Início</span>
+            </button>
+            <button type="button" class="desktop-nav-item" data-view-target="movimentos">
+                <span class="icon-slot" data-icon="ledger"></span>
+                <span>Movimentos</span>
+            </button>
+            <button type="button" class="desktop-nav-item" data-view-target="planejar">
+                <span class="icon-slot" data-icon="plan"></span>
+                <span>Planejar</span>
+            </button>
+            <button type="button" class="desktop-nav-item" data-view-target="ajustes">
+                <span class="icon-slot" data-icon="settings"></span>
+                <span>Ajustes</span>
+            </button>
+        </nav>
+
         <div class="navbar-actions">
-            <!-- Botão de Modo Privacidade (Confidencialidade Visual) -->
-            <button id="btn-privacy-toggle" class="btn-icon" aria-label="Alternar modo privacidade" title="Ocultar/Exibir valores monetários sensíveis">
-                <span id="privacy-icon" aria-hidden="true">👁️</span>
+            <button type="button" id="btn-read-aloud" class="btn-header-action" aria-label="Ouvir resumo financeiro em voz alta" title="Ouvir meu resumo">
+                <span class="icon-slot" data-icon="speaker"></span>
+                <span class="btn-label">Ouvir</span>
             </button>
-
-            <!-- Botão de Notificações Web Push -->
-            <button id="btn-push-toggle" class="btn-icon" aria-label="Ativar notificações push" title="Ativar lembretes de contas e notificações em segundo plano">
-                <span id="push-icon" aria-hidden="true">🔔</span>
+            <button type="button" id="btn-font-cycle" class="btn-header-action" aria-label="Alterar tamanho da letra" title="Aumentar ou diminuir o texto">
+                <span class="icon-slot" data-icon="textSize"></span>
+                <span class="btn-label" id="header-font-label">Letra A</span>
             </button>
-
-            <!-- Botão de Comando de Voz -->
-            <button id="btn-voice-command" class="btn-icon btn-voice" aria-label="Entrada por comando de voz" title="Ditar movimentação (Ex: 'Gastei 50 reais em almoço')">
-                <span id="voice-icon" aria-hidden="true">🎙️</span>
+            <button type="button" id="btn-privacy-toggle" class="btn-header-action" aria-label="Ocultar ou mostrar valores em dinheiro" title="Ocultar ou mostrar valores">
+                <span class="icon-slot" id="privacy-icon" data-icon="eyeOpen"></span>
+                <span class="btn-label">Privacidade</span>
             </button>
-
-            <!-- Alternador de Moeda -->
-            <div class="currency-control">
-                <label for="currency-select" class="sr-only">Moeda</label>
-                <select id="currency-select" class="select-chip" title="Selecionar moeda de exibição" aria-label="Moeda de exibição">
-                    <option value="BRL">🇧🇷 BRL (R$)</option>
-                    <option value="USD">🇺🇸 USD ($)</option>
-                    <option value="EUR">🇪🇺 EUR (€)</option>
-                </select>
-            </div>
-
-            <!-- Alternador de Tema: Cyberpunk vs Clean -->
-            <button id="theme-toggle-btn" class="btn-theme-toggle" title="Alternar entre tema Cyberpunk e Clean Minimal" aria-label="Alternar tema visual">
-                <span id="theme-icon" aria-hidden="true">⚡</span> <span id="theme-label">Cyberpunk</span>
-            </button>
-
-            <!-- Perfil do Utilizador e Status -->
-            <div class="user-profile">
-                <div class="user-info-chip">
-                    <span class="user-status-dot" aria-hidden="true"></span>
-                    <span id="user-display">Carregando...</span>
-                    <span id="demo-badge-indicator" class="guest-pill hidden">MODO DEMO</span>
-                </div>
-                <button id="logout-btn" class="btn-logout" title="Encerrar sessão" aria-label="Encerrar sessão">Sair</button>
-            </div>
         </div>
     </header>
 
-    <main class="dashboard-container">
+    <main id="main-content" class="dashboard-container">
 
         <!-- =================================================================
-             ABA 1 (MOBILE): RESUMO (DASHBOARD & ALERTAS DE VENCIMENTO)
+             ÁREA 1: INÍCIO (RESUMO INTERPRETATIVO, HUD & CONTAS)
              ================================================================= -->
-        <section id="summary-section" class="summary-cards mobile-tab-active" data-mobile-tab="resumo" aria-live="polite">
-            <div class="card deposits">
-                <div class="card-header-flex">
-                    <h3>DEPÓSITOS (ENTRADAS)</h3>
-                    <span class="hud-icon" aria-hidden="true">↗</span>
-                </div>
-                <p id="total-deposits" class="privacy-value">R$ 0,00</p>
-                <span class="card-subtitle" id="deposits-count">0 entradas registradas</span>
-            </div>
-            <div class="card expenses">
-                <div class="card-header-flex">
-                    <h3>GASTOS (SAÍDAS)</h3>
-                    <span class="hud-icon" aria-hidden="true">↘</span>
-                </div>
-                <p id="total-expenses" class="privacy-value">R$ 0,00</p>
-                <span class="card-subtitle" id="expenses-count">0 saídas registradas</span>
-            </div>
-            <div class="card balance">
-                <div class="card-header-flex">
-                    <h3>SALDO EM CONTA</h3>
-                    <span class="hud-icon" aria-hidden="true">◈</span>
-                </div>
-                <p id="net-balance" class="privacy-value">R$ 0,00</p>
-                <span class="card-subtitle" id="balance-status">Balanço líquido</span>
-            </div>
-        </section>
-
-        <!-- SEÇÃO DE ALERTAS DE VENCIMENTO & CONTAS A PAGAR/RECEBER -->
-        <section id="bills-section" class="bills-section card mobile-tab-active" data-mobile-tab="resumo">
-            <div class="section-header-flex">
-                <div>
-                    <h2>🔔 Alertas de Vencimento & Contas</h2>
-                    <p class="section-tagline">Monitore contas pendentes, vencendo hoje ou atrasadas com lembretes automáticos.</p>
-                </div>
-                <button id="btn-request-notification-perm" class="btn-secondary" title="Ativar lembretes no navegador/telemóvel">🔔 Ativar Notificações</button>
-            </div>
-            <div class="bills-summary-pills">
-                <span id="pill-overdue" class="bill-pill overdue">🔴 0 Atrasadas</span>
-                <span id="pill-today" class="bill-pill today">🟡 0 Vencendo Hoje</span>
-                <span id="pill-upcoming" class="bill-pill upcoming">🔵 0 Próximas</span>
-            </div>
-            <div id="bills-list" class="bills-grid" aria-live="polite">
-                <p class="empty-msg">Nenhuma conta com data de vencimento registrada.</p>
-            </div>
-        </section>
-
-        <!-- =================================================================
-             ABA 3 (MOBILE): GRÁFICOS, PREVISÃO, ORÇAMENTOS E METAS
-             ================================================================= -->
-        <section id="timeline-section" class="timeline-section card" data-mobile-tab="graficos">
-            <div class="section-header-flex">
-                <div>
-                    <h2>📈 Evolução Patrimonial (Linha do Tempo)</h2>
-                    <p class="section-tagline">Variação acumulada do seu saldo ao longo dos dias e meses.</p>
-                </div>
-                <div class="timeline-controls">
-                    <span id="timeline-current-balance" class="bill-pill upcoming">Patrimônio Líquido</span>
-                </div>
-            </div>
-            <div class="timeline-chart-wrapper">
-                <canvas id="timelineChart" height="90" aria-label="Gráfico de linha da evolução patrimonial ao longo do tempo"></canvas>
-            </div>
-        </section>
-
-        <!-- SEÇÃO DE PREVISÃO INTELIGENTE & SIMULADOR DE CENÁRIOS (30 DIAS) -->
-        <section class="forecast-section card" data-mobile-tab="graficos">
-            <div class="forecast-header">
-                <div>
-                    <h2>🔮 Previsão Inteligente & Projeção (30 Dias)</h2>
-                    <p class="forecast-tagline">Análise preditiva em tempo real baseada no seu ritmo de movimentações.</p>
-                </div>
-                <div id="forecast-badge" class="forecast-badge badge-neutral">Analisando...</div>
-            </div>
-
-            <div class="forecast-grid">
-                <div class="forecast-metric-card">
-                    <span class="forecast-label">SALDO ESTIMADO EM 30 DIAS</span>
-                    <strong id="forecast-projected-balance" class="forecast-value">R$ 0,00</strong>
-                    <span id="forecast-trend-desc" class="forecast-desc">Calculado com base na média diária</span>
-                </div>
-                <div class="forecast-metric-card">
-                    <span class="forecast-label">MÉDIA DIÁRIA ESTIMADA</span>
-                    <div class="daily-averages">
-                        <div>
-                            <span class="sub-label">Gastos/dia:</span>
-                            <span id="forecast-daily-expense" class="sub-val text-expense">R$ 0,00</span>
-                        </div>
-                        <div>
-                            <span class="sub-label">Entradas/dia:</span>
-                            <span id="forecast-daily-income" class="sub-val text-income">R$ 0,00</span>
-                        </div>
+        <div data-view="inicio" class="view-active">
+            <section id="welcome-banner" class="card welcome-banner" aria-live="polite">
+                <div class="welcome-copy">
+                    <div class="welcome-kicker">
+                        <span class="icon-slot" id="health-icon-slot" data-icon="healthGood"></span>
+                        <span id="health-status-label">Resumo do seu dinheiro</span>
                     </div>
+                    <h2 id="welcome-greeting" class="welcome-greeting">Olá!</h2>
+                    <p id="welcome-summary-text" class="welcome-summary-text">
+                        Carregando suas movimentações para montar o resumo do mês...
+                    </p>
                 </div>
-                <div class="forecast-metric-card">
-                    <span class="forecast-label">TAXA DE POUPANÇA ESTIMADA</span>
-                    <strong id="forecast-savings-rate" class="forecast-value text-cyan">0,0%</strong>
-                    <p id="forecast-message" class="forecast-advice">Adicione movimentações para gerar projeções analíticas.</p>
+                <div class="welcome-actions">
+                    <button type="button" id="btn-welcome-listen" class="btn-primary">
+                        <span class="icon-slot" data-icon="speaker"></span>
+                        <span>Ouvir meu resumo</span>
+                    </button>
+                    <button type="button" id="btn-open-guide" class="btn-secondary">
+                        <span class="icon-slot" data-icon="guide"></span>
+                        <span>Como usar</span>
+                    </button>
                 </div>
-            </div>
-
-            <!-- SIMULADOR DE CENÁRIOS E PROJEÇÕES FUTURAS ("E SE...") -->
-            <div class="scenario-simulator">
-                <div class="sim-header">
-                    <h4>⚡ Simulador de Cenários Futuros ("E se...")</h4>
-                    <span class="sim-badge">Simulação em Tempo Real</span>
-                </div>
-                <div class="sim-body">
-                    <div class="sim-control-group">
-                        <label for="sim-category">Categoria para corte:</label>
-                        <select id="sim-category">
-                            <option value="all">Todas as Despesas</option>
-                            <option value="Alimentação">Alimentação</option>
-                            <option value="Moradia">Moradia</option>
-                            <option value="Transporte">Transporte</option>
-                            <option value="Lazer">Lazer</option>
-                            <option value="Estudo">Estudo</option>
-                            <option value="Saúde">Saúde</option>
-                            <option value="Outros">Outros</option>
-                        </select>
-                    </div>
-
-                    <div class="sim-control-group range-group">
-                        <label for="sim-slider">Redução de gastos: <strong id="sim-pct-display" class="text-cyan">15%</strong></label>
-                        <input type="range" id="sim-slider" min="0" max="60" step="5" value="15">
-                    </div>
-
-                    <div class="sim-result-box">
-                        <span class="sim-res-label">Economia Projetada (30d):</span>
-                        <strong id="sim-savings-val" class="sim-res-val text-income">+ R$ 0,00</strong>
-                        <span id="sim-new-balance" class="sim-res-sub">Novo saldo projetado: R$ 0,00</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- SEÇÃO DE ORÇAMENTOS POR CATEGORIA (BUDGET LIMITS) -->
-        <section class="budgets-section card" data-mobile-tab="graficos">
-            <div class="section-header-flex">
-                <div>
-                    <h2>🎯 Orçamentos Mensais por Categoria</h2>
-                    <p class="section-tagline">Defina limites mensais para controlar despesas antes que saiam do controle.</p>
-                </div>
-                <button id="btn-open-budget-modal" class="btn-secondary">+ Definir Teto</button>
-            </div>
-            <div id="budgets-list" class="budgets-grid">
-                <p class="empty-msg">Nenhum teto orçamentário configurado ainda. Clique em "+ Definir Teto".</p>
-            </div>
-        </section>
-
-        <!-- SEÇÃO DE METAS FINANCEIRAS (SAVINGS GOALS) -->
-        <section class="goals-section card" data-mobile-tab="graficos">
-            <div class="section-header-flex">
-                <div>
-                    <h2>🏆 Metas de Economia & Sonhos</h2>
-                    <p class="section-tagline">Acompanhe seu progresso para viagens, reservas de emergência e compras.</p>
-                </div>
-                <button id="btn-open-goal-modal" class="btn-secondary">+ Nova Meta</button>
-            </div>
-            <div id="goals-list" class="goals-grid">
-                <p class="empty-msg">Nenhuma meta cadastrada ainda. Clique em "+ Nova Meta".</p>
-            </div>
-        </section>
-
-        <!-- =================================================================
-             ABA 2 (MOBILE): TRANSAÇÕES, FORMULÁRIO E FILTROS
-             ================================================================= -->
-        <div class="dashboard-grid" data-mobile-tab="transacoes">
-
-            <!-- Formulário de Nova Movimentação -->
-            <section id="form-section" class="form-section card">
-                <div class="form-title-flex">
-                    <h2>➕ Nova Movimentação</h2>
-                    <span class="shortcut-tag" title="Atalho de teclado">[N]</span>
-                </div>
-
-                <!-- Banner de Status do Reconhecimento de Voz -->
-                <div id="voice-status-banner" class="voice-status-banner hidden" role="status" aria-live="polite">
-                    <span aria-hidden="true">🎙️</span>
-                    <span>Ouvindo... Diga algo como: <em>"Gastei 45 reais em almoço"</em></span>
-                </div>
-
-                <form id="transaction-form">
-                    <div class="form-group">
-                        <label for="type">Tipo de Operação</label>
-                        <select id="type" required>
-                            <option value="income">Depósito (Entrada)</option>
-                            <option value="expense">Gasto (Saída)</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="amount">Valor</label>
-                        <input type="number" id="amount" step="0.01" placeholder="0.00" min="0.01" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="description">Descrição</label>
-                        <input type="text" id="description" placeholder="Ex: Salário, Aluguel, Supermercado..." required maxlength="255">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="category">Categoria</label>
-                        <select id="category" required>
-                            <option value="Trabalho">Trabalho</option>
-                            <option value="Alimentação">Alimentação</option>
-                            <option value="Moradia">Moradia</option>
-                            <option value="Transporte">Transporte</option>
-                            <option value="Estudo">Estudo</option>
-                            <option value="Lazer">Lazer</option>
-                            <option value="Saúde">Saúde</option>
-                            <option value="Investimentos">Investimentos</option>
-                            <option value="Outros">Outros</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="tags">Etiquetas / Tags (Hashtags)</label>
-                        <input type="text" id="tags" placeholder="Ex: #viagem #essencial #fixo" maxlength="255">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="due_date">Data de Vencimento (Opcional - Alertas)</label>
-                        <input type="date" id="due_date">
-                    </div>
-
-                    <div class="form-group checkbox-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
-                        <input type="checkbox" id="is_paid" checked style="width: auto; min-height: auto; cursor: pointer;">
-                        <label for="is_paid" style="margin: 0; cursor: pointer; font-size: 0.85rem;">Já foi liquidada / paga?</label>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="transaction_date">Data da Transação</label>
-                        <input type="date" id="transaction_date" required>
-                    </div>
-
-                    <button type="submit" id="btn-submit-tx" class="btn-submit">Registrar Movimentação</button>
-                </form>
             </section>
 
-            <!-- Histórico Recente de Transações com Filtros Avançados e Paginação -->
-            <section id="history-section" class="history-section card">
-                <div class="history-header">
-                    <h2>📜 Histórico de Movimentações</h2>
-                    <div class="export-actions">
-                        <button id="btn-export-csv" class="btn-secondary" title="Exportar para planilha Excel / CSV">📥 CSV</button>
-                        <button id="btn-export-json" class="btn-secondary" title="Exportar em formato JSON">📥 JSON</button>
+            <!-- HUD Principal com Símbolos Próprios -->
+            <section id="summary-section" class="summary-cards" aria-label="Totais financeiros">
+                <article class="card hud-card balance">
+                    <div class="hud-card-top">
+                        <h3 class="hud-card-label">Quanto você tem</h3>
+                        <span class="hud-medallion" data-icon="balance" data-icon-class=""></span>
                     </div>
+                    <p id="net-balance" class="hud-amount privacy-value">R$ 0,00</p>
+                    <span id="balance-status" class="hud-subtitle">Saldo atual disponível</span>
+                </article>
+
+                <article class="card hud-card deposits">
+                    <div class="hud-card-top">
+                        <h3 class="hud-card-label">Dinheiro que entrou</h3>
+                        <span class="hud-medallion" data-icon="inflow" data-icon-class=""></span>
+                    </div>
+                    <p id="total-deposits" class="hud-amount privacy-value">R$ 0,00</p>
+                    <span id="deposits-count" class="hud-subtitle">0 entradas</span>
+                </article>
+
+                <article class="card hud-card expenses">
+                    <div class="hud-card-top">
+                        <h3 class="hud-card-label">Dinheiro que saiu</h3>
+                        <span class="hud-medallion" data-icon="outflow" data-icon-class=""></span>
+                    </div>
+                    <p id="total-expenses" class="hud-amount privacy-value">R$ 0,00</p>
+                    <span id="expenses-count" class="hud-subtitle">0 gastos</span>
+                </article>
+            </section>
+
+            <!-- 3 Ações Rápidas Claras -->
+            <section aria-label="Ações rápidas" class="quick-actions-grid">
+                <button type="button" id="btn-quick-expense" class="quick-action-btn is-expense">
+                    <span class="quick-action-icon" data-icon="outflow"></span>
+                    <span class="quick-action-text">
+                        <strong>+ Anotar Gasto</strong>
+                        <span>Compra, conta ou mercado</span>
+                    </span>
+                </button>
+                <button type="button" id="btn-quick-income" class="quick-action-btn is-income">
+                    <span class="quick-action-icon" data-icon="inflow"></span>
+                    <span class="quick-action-text">
+                        <strong>+ Anotar Entrada</strong>
+                        <span>Salário, aposentadoria ou extra</span>
+                    </span>
+                </button>
+                <button type="button" id="btn-quick-voice" class="quick-action-btn is-voice">
+                    <span class="quick-action-icon" data-icon="mic"></span>
+                    <span class="quick-action-text">
+                        <strong>Falar para Anotar</strong>
+                        <span>Ex: "Gastei 50 na farmácia"</span>
+                    </span>
+                </button>
+            </section>
+
+            <!-- Contas a Pagar / Vencimentos -->
+            <section id="bills-section" class="card">
+                <div class="section-header-flex">
+                    <div>
+                        <h2>
+                            <span class="icon-slot" data-icon="calendar"></span>
+                            <span>Contas para Pagar</span>
+                        </h2>
+                        <p class="section-tagline">Contas pendentes que vencem em breve ou já passaram da data.</p>
+                    </div>
+                    <button type="button" id="btn-request-notification-perm" class="btn-secondary btn-sm">
+                        <span class="icon-slot" data-icon="bell"></span>
+                        <span>Ativar lembretes</span>
+                    </button>
                 </div>
-
-                <!-- Barra de Filtros e Busca -->
-                <div class="filters-bar">
-                    <div class="search-input-wrapper">
-                        <label for="filter-search" class="sr-only">Buscar por descrição</label>
-                        <input type="text" id="filter-search" placeholder="🔍 Buscar por descrição... [/]" autocomplete="off">
-                    </div>
-
-                    <div class="search-input-wrapper">
-                        <label for="filter-tag" class="sr-only">Filtrar por tag</label>
-                        <input type="text" id="filter-tag" placeholder="🏷️ Filtrar por tag (#...)" autocomplete="off">
-                    </div>
-
-                    <div class="filter-controls">
-                        <label for="filter-type" class="sr-only">Filtrar por tipo</label>
-                        <select id="filter-type">
-                            <option value="">Todos os tipos</option>
-                            <option value="income">Apenas Entradas</option>
-                            <option value="expense">Apenas Saídas</option>
-                        </select>
-
-                        <label for="filter-category" class="sr-only">Filtrar por categoria</label>
-                        <select id="filter-category">
-                            <option value="">Todas as categorias</option>
-                            <option value="Trabalho">Trabalho</option>
-                            <option value="Alimentação">Alimentação</option>
-                            <option value="Moradia">Moradia</option>
-                            <option value="Transporte">Transporte</option>
-                            <option value="Estudo">Estudo</option>
-                            <option value="Lazer">Lazer</option>
-                            <option value="Saúde">Saúde</option>
-                            <option value="Investimentos">Investimentos</option>
-                            <option value="Outros">Outros</option>
-                        </select>
-
-                        <button id="btn-clear-filters" class="btn-link" title="Limpar filtros">Limpar</button>
-                    </div>
+                <div class="bills-summary-pills">
+                    <span id="pill-overdue" class="bill-pill overdue">0 atrasadas</span>
+                    <span id="pill-today" class="bill-pill today">0 vencem hoje</span>
+                    <span id="pill-upcoming" class="bill-pill upcoming">0 próximas</span>
                 </div>
+                <div id="bills-list" class="bills-grid" aria-live="polite">
+                    <p class="empty-msg">Nenhuma conta pendente com vencimento marcado.</p>
+                </div>
+            </section>
 
-                <!-- Lista de Transações -->
-                <div id="transactions-list" class="transactions-list" aria-live="polite">
+            <!-- Prévia das Últimas 5 Movimentações -->
+            <section class="card">
+                <div class="section-header-flex">
+                    <div>
+                        <h2>
+                            <span class="icon-slot" data-icon="ledger"></span>
+                            <span>Últimas Movimentações</span>
+                        </h2>
+                        <p class="section-tagline">Os 5 registros mais recentes da sua conta.</p>
+                    </div>
+                    <button type="button" id="btn-see-all-movements" class="btn-secondary btn-sm">
+                        <span>Ver todas</span>
+                        <span class="icon-slot" data-icon="arrowRight"></span>
+                    </button>
+                </div>
+                <div id="recent-transactions-preview" class="transactions-list">
                     <p class="empty-msg">Nenhuma movimentação registrada ainda.</p>
                 </div>
+            </section>
+        </div>
 
-                <!-- Barra de Paginação Serverless -->
-                <div class="pagination-bar">
-                    <button id="btn-prev-page" class="btn-page" disabled>⏮ Anterior</button>
-                    <span id="page-indicator" class="page-indicator">Página 1 de 1 (0 registros)</span>
-                    <button id="btn-next-page" class="btn-page" disabled>Próxima ⏭</button>
+        <!-- =================================================================
+             ÁREA 2: MOVIMENTOS (FORMULÁRIO SIMPLIFICADO + HISTÓRICO)
+             ================================================================= -->
+        <div data-view="movimentos">
+            <div class="movements-layout">
+                <!-- Formulário Guiado -->
+                <section id="form-section" class="card">
+                    <div class="section-header-flex">
+                        <div>
+                            <h2>
+                                <span class="icon-slot" data-icon="plus"></span>
+                                <span>Anotar Movimentação</span>
+                            </h2>
+                            <p class="section-tagline">Preencha em poucos passos. Campos extras ficam guardados abaixo.</p>
+                        </div>
+                        <button type="button" id="btn-voice-command" class="btn-secondary btn-sm" aria-label="Ditar movimentação por voz">
+                            <span class="icon-slot" data-icon="mic"></span>
+                            <span>Falar</span>
+                        </button>
+                    </div>
+
+                    <div id="voice-status-banner" class="voice-status-banner hidden" role="status" aria-live="polite">
+                        <span class="icon-slot" data-icon="mic"></span>
+                        <span>Ouvindo... Diga por exemplo: "Gastei 45 reais no mercado"</span>
+                    </div>
+
+                    <form id="transaction-form">
+                        <div class="form-group">
+                            <label id="tx-type-label">O que aconteceu?</label>
+                            <div class="type-segmented" role="group" aria-labelledby="tx-type-label">
+                                <button type="button" class="type-seg-btn active" data-tx-type="expense">
+                                    <span class="icon-slot" data-icon="outflow"></span>
+                                    <span>Dinheiro que Saiu</span>
+                                </button>
+                                <button type="button" class="type-seg-btn" data-tx-type="income">
+                                    <span class="icon-slot" data-icon="inflow"></span>
+                                    <span>Dinheiro que Entrou</span>
+                                </button>
+                            </div>
+                            <select id="type" class="sr-only" aria-label="Tipo de operação">
+                                <option value="expense" selected>Gasto (Saída)</option>
+                                <option value="income">Depósito (Entrada)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="amount">Quanto foi? (Valor)</label>
+                            <input type="number" id="amount" class="input-amount-lg" step="0.01" inputmode="decimal" placeholder="0,00" min="0.01" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="description">Com o que foi? (Descrição)</label>
+                            <input type="text" id="description" placeholder="Ex: Mercado, Farmácia, Aposentadoria..." required maxlength="255">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="category">Escolha a categoria</label>
+                            <div id="category-chips" class="category-chips" role="group" aria-label="Categorias"></div>
+                            <select id="category" class="sr-only" required>
+                                <option value="Trabalho">Trabalho</option>
+                                <option value="Alimentação" selected>Alimentação</option>
+                                <option value="Moradia">Moradia</option>
+                                <option value="Transporte">Transporte</option>
+                                <option value="Estudo">Estudo</option>
+                                <option value="Lazer">Lazer</option>
+                                <option value="Saúde">Saúde</option>
+                                <option value="Investimentos">Investimentos</option>
+                                <option value="Outros">Outros</option>
+                            </select>
+                        </div>
+
+                        <details class="optional-details">
+                            <summary>
+                                <span>Mais detalhes (data, vencimento ou etiquetas)</span>
+                                <span aria-hidden="true">+</span>
+                            </summary>
+                            <div class="optional-details-body">
+                                <div class="form-group">
+                                    <label for="transaction_date">Data da movimentação</label>
+                                    <input type="date" id="transaction_date" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="due_date">Data de vencimento (se for uma conta futura)</label>
+                                    <input type="date" id="due_date">
+                                </div>
+
+                                <label class="checkbox-row">
+                                    <input type="checkbox" id="is_paid" checked>
+                                    <span>Já foi pago / recebido</span>
+                                </label>
+
+                                <div class="form-group" data-advanced-feature style="margin-top: 0.75rem;">
+                                    <label for="tags">Etiquetas (opcional)</label>
+                                    <input type="text" id="tags" placeholder="Ex: #mercado #mensal" maxlength="255">
+                                </div>
+                            </div>
+                        </details>
+
+                        <button type="submit" id="btn-submit-tx" class="btn-primary" style="width: 100%;">
+                            <span class="icon-slot" data-icon="check"></span>
+                            <span>Salvar Movimentação</span>
+                        </button>
+                    </form>
+                </section>
+
+                <!-- Histórico Completo -->
+                <section id="history-section" class="card">
+                    <div class="section-header-flex">
+                        <div>
+                            <h2>
+                                <span class="icon-slot" data-icon="ledger"></span>
+                                <span>Seu Histórico</span>
+                            </h2>
+                            <p class="section-tagline">Busque, filtre e edite qualquer entrada ou gasto.</p>
+                        </div>
+                        <button type="button" id="btn-export-csv" class="btn-secondary btn-sm">
+                            <span class="icon-slot" data-icon="download"></span>
+                            <span>Baixar Planilha</span>
+                        </button>
+                    </div>
+
+                    <div class="filters-bar">
+                        <div class="search-row">
+                            <div class="search-input-wrap">
+                                <span class="search-icon icon-slot" data-icon="search"></span>
+                                <label for="filter-search" class="sr-only">Buscar por nome ou descrição</label>
+                                <input type="text" id="filter-search" placeholder="Buscar por nome (ex: Mercado, Luz)..." autocomplete="off">
+                            </div>
+                            <div class="search-input-wrap" data-advanced-feature>
+                                <span class="search-icon icon-slot" data-icon="star"></span>
+                                <label for="filter-tag" class="sr-only">Filtrar por etiqueta</label>
+                                <input type="text" id="filter-tag" placeholder="Filtrar por etiqueta (#...)" autocomplete="off">
+                            </div>
+                        </div>
+
+                        <div class="filter-pills-row">
+                            <button type="button" class="filter-pill active" data-filter-type="">Tudo</button>
+                            <button type="button" class="filter-pill" data-filter-type="income">Entradas</button>
+                            <button type="button" class="filter-pill" data-filter-type="expense">Saídas</button>
+
+                            <label for="filter-category" class="sr-only">Filtrar por categoria</label>
+                            <select id="filter-category" class="filter-select-inline">
+                                <option value="">Todas as categorias</option>
+                                <option value="Trabalho">Trabalho</option>
+                                <option value="Alimentação">Alimentação</option>
+                                <option value="Moradia">Moradia</option>
+                                <option value="Transporte">Transporte</option>
+                                <option value="Estudo">Estudo</option>
+                                <option value="Lazer">Lazer</option>
+                                <option value="Saúde">Saúde</option>
+                                <option value="Investimentos">Investimentos</option>
+                                <option value="Outros">Outros</option>
+                            </select>
+
+                            <button type="button" id="btn-clear-filters" class="btn-link">Limpar filtros</button>
+                        </div>
+                    </div>
+
+                    <div id="transactions-list" class="transactions-list" aria-live="polite">
+                        <p class="empty-msg">Nenhuma movimentação registrada ainda.</p>
+                    </div>
+
+                    <div class="pagination-bar">
+                        <button type="button" id="btn-prev-page" class="btn-secondary btn-sm" disabled>Anterior</button>
+                        <span id="page-indicator" class="page-indicator">Página 1 de 1 (0 registros)</span>
+                        <button type="button" id="btn-next-page" class="btn-secondary btn-sm" disabled>Próxima</button>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             ÁREA 3: PLANEJAR (GRÁFICOS, LIMITES DO MÊS, METAS E PREVISÃO)
+             ================================================================= -->
+        <div data-view="planejar">
+            <!-- Gráfico por Categoria -->
+            <section class="card">
+                <div class="section-header-flex">
+                    <div>
+                        <h2>
+                            <span class="icon-slot" data-icon="plan"></span>
+                            <span>Para Onde Vai seu Dinheiro</span>
+                        </h2>
+                        <p class="section-tagline">Veja quanto cada categoria representa no seu mês.</p>
+                    </div>
+                    <div class="chart-mode-buttons">
+                        <button type="button" id="chart-tab-all" class="chart-tab active" data-mode="all">Geral</button>
+                        <button type="button" id="chart-tab-expense" class="chart-tab" data-mode="expense">Gastos</button>
+                        <button type="button" id="chart-tab-income" class="chart-tab" data-mode="income">Entradas</button>
+                    </div>
+                </div>
+                <div id="column-chart" class="column-chart-container">
+                    <p class="empty-msg">Sem dados suficientes para exibir o gráfico.</p>
                 </div>
             </section>
 
+            <!-- Limites Mensais -->
+            <section class="card">
+                <div class="section-header-flex">
+                    <div>
+                        <h2>
+                            <span class="icon-slot" data-icon="target"></span>
+                            <span>Limites de Gastos do Mês</span>
+                        </h2>
+                        <p class="section-tagline">Defina um teto para não gastar além do esperado em cada área.</p>
+                    </div>
+                    <button type="button" id="btn-open-budget-modal" class="btn-primary btn-sm">
+                        <span class="icon-slot" data-icon="plus"></span>
+                        <span>Definir Limite</span>
+                    </button>
+                </div>
+                <div id="budgets-list" class="budgets-grid">
+                    <p class="empty-msg">Nenhum limite configurado ainda.</p>
+                </div>
+            </section>
+
+            <!-- Metas & Sonhos -->
+            <section class="card">
+                <div class="section-header-flex">
+                    <div>
+                        <h2>
+                            <span class="icon-slot" data-icon="star"></span>
+                            <span>Metas e Sonhos</span>
+                        </h2>
+                        <p class="section-tagline">Acompanhe o quanto você já juntou para seus objetivos.</p>
+                    </div>
+                    <button type="button" id="btn-open-goal-modal" class="btn-primary btn-sm">
+                        <span class="icon-slot" data-icon="plus"></span>
+                        <span>Nova Meta</span>
+                    </button>
+                </div>
+                <div id="goals-list" class="goals-grid">
+                    <p class="empty-msg">Nenhuma meta criada ainda.</p>
+                </div>
+            </section>
+
+            <!-- Evolução do Saldo (30 dias) -->
+            <section class="card">
+                <div class="section-header-flex">
+                    <div>
+                        <h2>
+                            <span class="icon-slot" data-icon="balance"></span>
+                            <span>Como seu Saldo Evoluiu (30 dias)</span>
+                        </h2>
+                        <p class="section-tagline">Linha simples mostrando se o seu dinheiro subiu ou desceu no último mês.</p>
+                    </div>
+                    <span id="timeline-current-balance" class="bill-pill upcoming">Saldo: R$ 0,00</span>
+                </div>
+                <div class="timeline-chart-wrapper">
+                    <canvas id="timelineChart" aria-label="Gráfico de evolução do saldo nos últimos 30 dias"></canvas>
+                </div>
+            </section>
+
+            <!-- Previsão & Simulador (Modo Completo - Oculto no Modo Simples) -->
+            <section class="card" data-advanced-feature>
+                <div class="section-header-flex">
+                    <div>
+                        <h2>
+                            <span class="icon-slot" data-icon="healthGood"></span>
+                            <span>Previsão para os Próximos 30 Dias</span>
+                        </h2>
+                        <p class="section-tagline">Estimativa calculada automaticamente com base na sua média diária.</p>
+                    </div>
+                    <span id="forecast-badge" class="forecast-badge badge-neutral">Analisando...</span>
+                </div>
+
+                <div class="forecast-grid">
+                    <div class="forecast-metric-card">
+                        <span class="forecast-label">Saldo estimado em 30 dias</span>
+                        <strong id="forecast-projected-balance" class="forecast-value privacy-value">R$ 0,00</strong>
+                        <span class="section-tagline">Mantendo o ritmo atual</span>
+                    </div>
+                    <div class="forecast-metric-card">
+                        <span class="forecast-label">Média por dia</span>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span>Gastos/dia:</span>
+                            <strong id="forecast-daily-expense" class="text-expense privacy-value">R$ 0,00</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span>Entradas/dia:</span>
+                            <strong id="forecast-daily-income" class="text-income privacy-value">R$ 0,00</strong>
+                        </div>
+                    </div>
+                    <div class="forecast-metric-card">
+                        <span class="forecast-label">Quanto consegue poupar</span>
+                        <strong id="forecast-savings-rate" class="forecast-value text-cyan">0,0%</strong>
+                        <p id="forecast-message" class="section-tagline">Adicione movimentações para ver a análise.</p>
+                    </div>
+                </div>
+
+                <div class="scenario-simulator">
+                    <h4>Simulador: "E se eu economizar?"</h4>
+                    <div class="sim-body">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="sim-category">Categoria</label>
+                            <select id="sim-category">
+                                <option value="all">Todas as Despesas</option>
+                                <option value="Alimentação">Alimentação</option>
+                                <option value="Moradia">Moradia</option>
+                                <option value="Transporte">Transporte</option>
+                                <option value="Lazer">Lazer</option>
+                                <option value="Estudo">Estudo</option>
+                                <option value="Saúde">Saúde</option>
+                                <option value="Outros">Outros</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label for="sim-slider">Reduzir gastos em <strong id="sim-pct-display" class="text-cyan">15%</strong></label>
+                            <input type="range" id="sim-slider" min="0" max="60" step="5" value="15" style="min-height:auto;">
+                        </div>
+                        <div class="forecast-metric-card">
+                            <span class="forecast-label">Economia em 30 dias</span>
+                            <strong id="sim-savings-val" class="text-income privacy-value">+ R$ 0,00</strong>
+                            <span id="sim-new-balance" class="section-tagline">Novo saldo: R$ 0,00</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </div>
 
-        <!-- GRÁFICO DE COLUNAS ANALÍTICO REATIVO (ABA 3 NO MOBILE) -->
-        <section class="chart-section card" data-mobile-tab="graficos">
-            <div class="chart-header-flex">
-                <div>
-                    <h2>📊 Resumo Analítico por Categoria</h2>
-                    <p class="chart-tagline">Visualização proporcional dos valores categorizados.</p>
-                </div>
-                <div class="chart-mode-buttons">
-                    <button id="chart-tab-all" class="chart-tab active" data-mode="all">Geral</button>
-                    <button id="chart-tab-expense" class="chart-tab" data-mode="expense">Despesas</button>
-                    <button id="chart-tab-income" class="chart-tab" data-mode="income">Receitas</button>
-                </div>
-            </div>
-
-            <div id="column-chart" class="column-chart-container">
-                <p class="empty-msg">Sem dados suficientes para gerar o gráfico.</p>
-            </div>
-        </section>
-
         <!-- =================================================================
-             ABA 4 (MOBILE): CONFIGURAÇÕES & PERFIL DO UTILIZADOR
+             ÁREA 4: AJUSTES & ACESSIBILIDADE
              ================================================================= -->
-        <section id="settings-section" class="card mobile-only-section" data-mobile-tab="config">
-            <h2>⚙️ Configurações & Perfil</h2>
-            <p class="section-tagline">Personalize a sua experiência no telemóvel e gerencie sua sessão.</p>
-
-            <div class="settings-grid-mobile">
-                <div class="settings-row-item">
-                    <div class="settings-row-info">
-                        <strong id="mobile-user-name">Utilizador</strong>
-                        <span id="mobile-user-email">Sessão autenticada via Cookie HttpOnly</span>
+        <div data-view="ajustes">
+            <section class="card">
+                <div class="section-header-flex">
+                    <div>
+                        <h2>
+                            <span class="icon-slot" data-icon="settings"></span>
+                            <span>Acessibilidade e Conforto Visual</span>
+                        </h2>
+                        <p class="section-tagline">Deixe o aplicativo mais fácil de ler e usar do seu jeito.</p>
                     </div>
-                    <button id="mobile-logout-btn" class="btn-logout">Sair</button>
                 </div>
 
-                <div class="settings-row-item">
-                    <div class="settings-row-info">
-                        <strong>👁️ Modo Privacidade</strong>
-                        <span>Oculta saldos e valores monetários com máscara</span>
+                <div class="settings-list">
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Modo Simples (Menos opções na tela)</strong>
+                            <span>Esconde ferramentas avançadas e deixa só o essencial bem grande.</span>
+                        </div>
+                        <button type="button" id="btn-simple-mode-toggle" class="btn-secondary" aria-pressed="false">
+                            <span class="icon-slot" data-icon="simpleMode"></span>
+                            <span id="simple-mode-label">Desativado</span>
+                        </button>
                     </div>
-                    <button id="mobile-privacy-btn" class="btn-secondary">Alternar</button>
+
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Tamanho da Letra</strong>
+                            <span>Escolha o tamanho mais confortável para leitura.</span>
+                        </div>
+                        <div class="segmented-options" role="group" aria-label="Tamanho da letra">
+                            <button type="button" class="seg-opt-btn active" data-font-choice="normal">Normal</button>
+                            <button type="button" class="seg-opt-btn" data-font-choice="large">Grande</button>
+                            <button type="button" class="seg-opt-btn" data-font-choice="xlarge">Muito Grande</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Aparência / Contraste</strong>
+                            <span>Use o tema Claro para ambientes bem iluminados ou Alto Contraste para máxima nitidez.</span>
+                        </div>
+                        <div class="segmented-options" role="group" aria-label="Tema visual">
+                            <button type="button" class="seg-opt-btn active" data-theme-choice="obsidian">Escuro</button>
+                            <button type="button" class="seg-opt-btn" data-theme-choice="light">Claro (Papel)</button>
+                            <button type="button" class="seg-opt-btn" data-theme-choice="contrast">Alto Contraste</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Leitura em Voz Alta</strong>
+                            <span>Ouça o resumo do seu saldo e contas sem precisar ler números pequenos.</span>
+                        </div>
+                        <button type="button" id="btn-settings-speak" class="btn-secondary">
+                            <span class="icon-slot" data-icon="speaker"></span>
+                            <span>Ouvir resumo agora</span>
+                        </button>
+                    </div>
+
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Guia de Boas-Vindas</strong>
+                            <span>Reveja a explicação rápida em 3 passos de como usar o sistema.</span>
+                        </div>
+                        <button type="button" id="btn-settings-guide" class="btn-secondary">
+                            <span class="icon-slot" data-icon="guide"></span>
+                            <span>Abrir guia</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="section-header-flex">
+                    <div>
+                        <h2>
+                            <span class="icon-slot" data-icon="shield"></span>
+                            <span>Sua Conta e Preferências</span>
+                        </h2>
+                        <p class="section-tagline">Gerencie sua sessão contínua, moeda, notificações e cópia dos dados.</p>
+                    </div>
                 </div>
 
-                <div class="settings-row-item">
-                    <div class="settings-row-info">
-                        <strong>🎨 Tema Visual</strong>
-                        <span>Alternar entre Cyberpunk Neon e Clean Dark</span>
+                <div class="settings-list">
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong id="settings-user-name">Utilizador</strong>
+                            <span id="settings-user-email">Sessão protegida conectada</span>
+                            <span id="settings-session-note" class="hud-subtitle" style="margin-top:0.2rem;">
+                                Você permanece conectado automaticamente por até 30 dias neste aparelho.
+                            </span>
+                        </div>
+                        <button type="button" id="logout-btn" class="btn-outline">
+                            <span class="icon-slot" data-icon="logout"></span>
+                            <span>Sair da conta</span>
+                        </button>
                     </div>
-                    <button id="mobile-theme-btn" class="btn-secondary">Alternar Tema</button>
-                </div>
 
-                <div class="settings-row-item">
-                    <div class="settings-row-info">
-                        <strong>💱 Moeda de Exibição</strong>
-                        <span>Formatação monetária do painel</span>
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Moeda de Exibição</strong>
+                            <span>Escolha o símbolo monetário mostrado nas telas.</span>
+                        </div>
+                        <select id="currency-select" class="filter-select-inline" aria-label="Moeda de exibição">
+                            <option value="BRL">Real (R$)</option>
+                            <option value="USD">Dólar ($)</option>
+                            <option value="EUR">Euro (€)</option>
+                        </select>
                     </div>
-                    <select id="mobile-currency-select" class="select-chip" aria-label="Selecionar moeda no mobile">
-                        <option value="BRL">🇧🇷 BRL (R$)</option>
-                        <option value="USD">🇺🇸 USD ($)</option>
-                        <option value="EUR">🇪🇺 EUR (€)</option>
-                    </select>
-                </div>
 
-                <div class="settings-row-item">
-                    <div class="settings-row-info">
-                        <strong>🔔 Notificações Push</strong>
-                        <span>Alertas de contas a vencer no dispositivo</span>
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Lembretes de Contas no Aparelho</strong>
+                            <span>Receba avisos quando uma conta vencer hoje ou estiver atrasada.</span>
+                        </div>
+                        <button type="button" id="btn-push-toggle" class="btn-secondary">
+                            <span class="icon-slot" id="push-icon" data-icon="bell"></span>
+                            <span id="push-label">Ativar lembretes</span>
+                        </button>
                     </div>
-                    <button id="mobile-push-btn" class="btn-secondary">Ativar</button>
+
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Guardar Cópia dos Dados</strong>
+                            <span>Baixe suas movimentações em planilha para abrir no Excel ou enviar para alguém.</span>
+                        </div>
+                        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                            <button type="button" id="btn-settings-csv" class="btn-secondary">
+                                <span class="icon-slot" data-icon="download"></span>
+                                <span>Baixar Planilha (CSV)</span>
+                            </button>
+                            <button type="button" id="btn-export-json" class="btn-secondary" data-advanced-feature>
+                                <span class="icon-slot" data-icon="download"></span>
+                                <span>JSON</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <footer class="shortcuts-helper-bar" data-advanced-feature>
+            <span>Atalhos no teclado:</span>
+            <code>N</code> <span>Anotar movimentação</span>
+            <code>/</code> <span>Buscar no histórico</span>
+            <code>ESC</code> <span>Fechar janela</span>
+        </footer>
+    </main>
+
+    <!-- =================================================================
+         MODAIS FUNCIONAIS & GUIA INTRODUTÓRIO
+         ================================================================= -->
+    <!-- Guia Introdutório em 3 Passos -->
+    <div id="onboarding-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+        <div class="modal-content card">
+            <div class="modal-header">
+                <h3 id="onboarding-title">Bem-vindo ao FinanceTracker</h3>
+                <button type="button" id="btn-close-onboarding" class="btn-close-modal" aria-label="Fechar guia">&times;</button>
+            </div>
+            <div class="onboarding-steps-dots" aria-hidden="true">
+                <span class="onboarding-dot active" data-step-dot="1"></span>
+                <span class="onboarding-dot" data-step-dot="2"></span>
+                <span class="onboarding-dot" data-step-dot="3"></span>
+            </div>
+
+            <div id="onboarding-step-1" class="onboarding-step-box">
+                <p><strong>1. Escolha o conforto ideal para você</strong></p>
+                <p class="section-tagline">Você pode deixar a tela mais simples, aumentar as letras e escolher um tema claro antes mesmo de começar.</p>
+                <div class="settings-list">
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Modo Simples</strong>
+                            <span>Mostra apenas o essencial com letras maiores.</span>
+                        </div>
+                        <button type="button" id="onboarding-simple-btn" class="btn-secondary btn-sm">Ativar</button>
+                    </div>
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Tamanho do texto</strong>
+                        </div>
+                        <div class="segmented-options">
+                            <button type="button" class="seg-opt-btn" data-font-choice="normal">Normal</button>
+                            <button type="button" class="seg-opt-btn" data-font-choice="large">Grande</button>
+                            <button type="button" class="seg-opt-btn" data-font-choice="xlarge">Maior</button>
+                        </div>
+                    </div>
+                    <div class="settings-row-item">
+                        <div class="settings-row-info">
+                            <strong>Tema</strong>
+                        </div>
+                        <div class="segmented-options">
+                            <button type="button" class="seg-opt-btn" data-theme-choice="obsidian">Escuro</button>
+                            <button type="button" class="seg-opt-btn" data-theme-choice="light">Claro</button>
+                            <button type="button" class="seg-opt-btn" data-theme-choice="contrast">Contraste</button>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </section>
 
-        <!-- Barra de Dicas e Atalhos de Teclado (Desktop) -->
-        <footer class="shortcuts-helper-bar">
-            <span>⌨️ Atalhos de teclado:</span>
-            <code>[N]</code> <span>Nova movimentação</span>
-            <code>[/]</code> <span>Focar busca</span>
-            <code>[ESC]</code> <span>Fechar modais</span>
-        </footer>
+            <div id="onboarding-step-2" class="onboarding-step-box hidden">
+                <p><strong>2. Como anotar gastos e entradas</strong></p>
+                <p class="section-tagline">No botão <strong>+ Anotar</strong> (ou na aba Movimentos), escolha se o dinheiro entrou ou saiu, digite o valor e toque em Salvar. Se preferir, toque em <strong>Falar</strong> e diga em voz alta.</p>
+            </div>
 
-    </main>
+            <div id="onboarding-step-3" class="onboarding-step-box hidden">
+                <p><strong>3. Acompanhe sem complicação</strong></p>
+                <p class="section-tagline">Na tela <strong>Início</strong> você sempre vê quanto tem disponível, suas contas próximas e pode tocar em <strong>Ouvir meu resumo</strong> para escutar tudo em voz alta.</p>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" id="btn-onboarding-prev" class="btn-secondary hidden">Voltar</button>
+                <button type="button" id="btn-onboarding-skip" class="btn-link">Pular guia</button>
+                <button type="button" id="btn-onboarding-next" class="btn-primary">Próximo</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Modal de Edição de Transação -->
     <div id="edit-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
         <div class="modal-content card">
             <div class="modal-header">
-                <h3 id="edit-modal-title">✏️ Editar Movimentação</h3>
-                <button id="btn-close-edit-modal" class="btn-close-modal" aria-label="Fechar modal">&times;</button>
+                <h3 id="edit-modal-title">Editar Movimentação</h3>
+                <button type="button" id="btn-close-edit-modal" class="btn-close-modal" aria-label="Fechar janela">&times;</button>
             </div>
             <form id="edit-transaction-form">
                 <input type="hidden" id="edit-id">
-
                 <div class="form-group">
-                    <label for="edit-type">Tipo de Operação</label>
+                    <label for="edit-type">Tipo</label>
                     <select id="edit-type" required>
-                        <option value="income">Depósito (Entrada)</option>
-                        <option value="expense">Gasto (Saída)</option>
+                        <option value="income">Dinheiro que Entrou</option>
+                        <option value="expense">Dinheiro que Saiu</option>
                     </select>
                 </div>
-
                 <div class="form-group">
                     <label for="edit-amount">Valor</label>
-                    <input type="number" id="edit-amount" step="0.01" min="0.01" required>
+                    <input type="number" id="edit-amount" step="0.01" min="0.01" inputmode="decimal" required>
                 </div>
-
                 <div class="form-group">
                     <label for="edit-description">Descrição</label>
                     <input type="text" id="edit-description" required maxlength="255">
                 </div>
-
                 <div class="form-group">
                     <label for="edit-category">Categoria</label>
                     <select id="edit-category" required>
@@ -515,30 +784,25 @@
                         <option value="Outros">Outros</option>
                     </select>
                 </div>
-
                 <div class="form-group">
-                    <label for="edit-tags">Etiquetas / Tags</label>
-                    <input type="text" id="edit-tags" placeholder="Ex: #viagem #essencial" maxlength="255">
-                </div>
-
-                <div class="form-group">
-                    <label for="edit-due-date">Data de Vencimento</label>
-                    <input type="date" id="edit-due-date">
-                </div>
-
-                <div class="form-group checkbox-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
-                    <input type="checkbox" id="edit-is-paid" style="width: auto; min-height: auto; cursor: pointer;">
-                    <label for="edit-is-paid" style="margin: 0; cursor: pointer; font-size: 0.85rem;">Já foi liquidada / paga?</label>
-                </div>
-
-                <div class="form-group">
-                    <label for="edit-date">Data da Transação</label>
+                    <label for="edit-date">Data</label>
                     <input type="date" id="edit-date" required>
                 </div>
-
+                <div class="form-group">
+                    <label for="edit-due-date">Vencimento (opcional)</label>
+                    <input type="date" id="edit-due-date">
+                </div>
+                <label class="checkbox-row">
+                    <input type="checkbox" id="edit-is-paid">
+                    <span>Já foi pago / recebido</span>
+                </label>
+                <div class="form-group" data-advanced-feature style="margin-top:0.75rem;">
+                    <label for="edit-tags">Etiquetas</label>
+                    <input type="text" id="edit-tags" placeholder="Ex: #viagem #fixo" maxlength="255">
+                </div>
                 <div class="modal-actions">
                     <button type="button" id="btn-cancel-edit" class="btn-secondary">Cancelar</button>
-                    <button type="submit" class="btn-submit-modal">Salvar Alterações</button>
+                    <button type="submit" class="btn-primary">Salvar Alterações</button>
                 </div>
             </form>
         </div>
@@ -546,25 +810,25 @@
 
     <!-- Modal de Confirmação de Exclusão -->
     <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
-        <div class="modal-content card modal-confirm">
+        <div class="modal-content card">
             <div class="modal-header">
-                <h3 id="confirm-modal-title">⚠️ Confirmar Exclusão</h3>
-                <button id="btn-close-confirm-modal" class="btn-close-modal" aria-label="Fechar modal">&times;</button>
+                <h3 id="confirm-modal-title">Apagar Movimentação?</h3>
+                <button type="button" id="btn-close-confirm-modal" class="btn-close-modal" aria-label="Fechar janela">&times;</button>
             </div>
-            <p id="confirm-modal-text">Tem certeza de que deseja remover esta movimentação? Esta ação não pode ser desfeita.</p>
+            <p id="confirm-modal-text" class="section-tagline">Tem certeza que deseja apagar este registro? Essa ação não pode ser desfeita.</p>
             <div class="modal-actions">
-                <button id="btn-confirm-cancel" class="btn-secondary">Cancelar</button>
-                <button id="btn-confirm-delete" class="btn-danger">Confirmar Exclusão</button>
+                <button type="button" id="btn-confirm-cancel" class="btn-secondary">Voltar</button>
+                <button type="button" id="btn-confirm-delete" class="btn-danger">Sim, apagar</button>
             </div>
         </div>
     </div>
 
-    <!-- Modal para Configurar Orçamento de Categoria -->
+    <!-- Modal de Limite Orçamentário -->
     <div id="budget-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
         <div class="modal-content card">
             <div class="modal-header">
-                <h3 id="budget-modal-title">🎯 Configurar Teto Orçamentário</h3>
-                <button id="btn-close-budget-modal" class="btn-close-modal" aria-label="Fechar modal">&times;</button>
+                <h3 id="budget-modal-title">Definir Limite de Gasto Mensal</h3>
+                <button type="button" id="btn-close-budget-modal" class="btn-close-modal" aria-label="Fechar janela">&times;</button>
             </div>
             <form id="budget-form">
                 <div class="form-group">
@@ -581,44 +845,44 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="budget-limit">Teto Mensal Máximo</label>
-                    <input type="number" id="budget-limit" step="0.01" min="1.00" placeholder="Ex: 1000.00" required>
+                    <label for="budget-limit">Quanto quer gastar no máximo por mês?</label>
+                    <input type="number" id="budget-limit" step="0.01" min="1.00" inputmode="decimal" placeholder="Ex: 1000,00" required>
                 </div>
                 <div class="modal-actions">
                     <button type="button" id="btn-cancel-budget" class="btn-secondary">Cancelar</button>
-                    <button type="submit" class="btn-submit-modal">Salvar Orçamento</button>
+                    <button type="submit" class="btn-primary">Salvar Limite</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Modal para Nova Meta de Economia -->
+    <!-- Modal de Nova Meta -->
     <div id="goal-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title">
         <div class="modal-content card">
             <div class="modal-header">
-                <h3 id="goal-modal-title">🏆 Nova Meta Financeira</h3>
-                <button id="btn-close-goal-modal" class="btn-close-modal" aria-label="Fechar modal">&times;</button>
+                <h3 id="goal-modal-title">Criar Nova Meta</h3>
+                <button type="button" id="btn-close-goal-modal" class="btn-close-modal" aria-label="Fechar janela">&times;</button>
             </div>
             <form id="goal-form">
                 <div class="form-group">
-                    <label for="goal-title">Título da Meta</label>
-                    <input type="text" id="goal-title" placeholder="Ex: Viagem de Férias, Reserva de Emergência..." required maxlength="100">
+                    <label for="goal-title">Qual é o objetivo?</label>
+                    <input type="text" id="goal-title" placeholder="Ex: Reserva de emergência, Viagem..." required maxlength="100">
                 </div>
                 <div class="form-group">
-                    <label for="goal-target">Valor Almejado</label>
-                    <input type="number" id="goal-target" step="0.01" min="1.00" placeholder="Ex: 5000.00" required>
+                    <label for="goal-target">Quanto precisa juntar?</label>
+                    <input type="number" id="goal-target" step="0.01" min="1.00" inputmode="decimal" placeholder="Ex: 5000,00" required>
                 </div>
                 <div class="form-group">
-                    <label for="goal-current">Valor Já Poupado (Inicial)</label>
-                    <input type="number" id="goal-current" step="0.01" min="0.00" placeholder="0.00" value="0.00">
+                    <label for="goal-current">Quanto já tem guardado hoje?</label>
+                    <input type="number" id="goal-current" step="0.01" min="0.00" inputmode="decimal" value="0.00">
                 </div>
                 <div class="form-group">
-                    <label for="goal-date">Data Alvo (Opcional)</label>
+                    <label for="goal-date">Data desejada (opcional)</label>
                     <input type="date" id="goal-date">
                 </div>
                 <div class="modal-actions">
                     <button type="button" id="btn-cancel-goal" class="btn-secondary">Cancelar</button>
-                    <button type="submit" class="btn-submit-modal">Criar Meta</button>
+                    <button type="submit" class="btn-primary">Criar Meta</button>
                 </div>
             </form>
         </div>
@@ -628,47 +892,48 @@
     <div id="deposit-goal-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="deposit-goal-modal-title">
         <div class="modal-content card">
             <div class="modal-header">
-                <h3 id="deposit-goal-modal-title">💰 Aporte em Meta Financeira</h3>
-                <button id="btn-close-deposit-goal-modal" class="btn-close-modal" aria-label="Fechar modal">&times;</button>
+                <h3 id="deposit-goal-modal-title">Guardar Dinheiro na Meta</h3>
+                <button type="button" id="btn-close-deposit-goal-modal" class="btn-close-modal" aria-label="Fechar janela">&times;</button>
             </div>
             <form id="deposit-goal-form">
                 <input type="hidden" id="deposit-goal-id">
-                <p id="deposit-goal-title" class="modal-subtitle">Aportando na meta...</p>
+                <p id="deposit-goal-title" class="friendly-hint">Aportando na meta...</p>
                 <div class="form-group">
-                    <label for="deposit-goal-amount">Valor do Aporte</label>
-                    <input type="number" id="deposit-goal-amount" step="0.01" min="0.01" placeholder="Ex: 250.00" required>
+                    <label for="deposit-goal-amount">Quanto deseja guardar agora?</label>
+                    <input type="number" id="deposit-goal-amount" step="0.01" min="0.01" inputmode="decimal" placeholder="Ex: 200,00" required>
                 </div>
                 <div class="modal-actions">
                     <button type="button" id="btn-cancel-deposit-goal" class="btn-secondary">Cancelar</button>
-                    <button type="submit" class="btn-submit-modal">Confirmar Aporte</button>
+                    <button type="submit" class="btn-primary">Confirmar</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Barra de Navegação Inferior Fixa para Mobile (4 Abas + Botão Central) -->
-    <nav class="bottom-nav" aria-label="Navegação móvel por abas">
-        <button class="bottom-nav-item active" data-tab-target="resumo" aria-label="Aba Resumo e Alertas">
-            <span class="nav-icon" aria-hidden="true">📊</span>
-            <span>Resumo</span>
+    <!-- Barra Inferior Fixa para Celular (4 Áreas + Botão Central) -->
+    <nav class="bottom-nav" aria-label="Navegação do aplicativo">
+        <button type="button" class="bottom-nav-item active" data-view-target="inicio" aria-label="Início">
+            <span class="icon-slot" data-icon="home"></span>
+            <span>Início</span>
         </button>
-        <button class="bottom-nav-item" data-tab-target="transacoes" aria-label="Aba Transações e Filtros">
-            <span class="nav-icon" aria-hidden="true">💳</span>
-            <span>Transações</span>
+        <button type="button" class="bottom-nav-item" data-view-target="movimentos" aria-label="Movimentos">
+            <span class="icon-slot" data-icon="ledger"></span>
+            <span>Movimentos</span>
         </button>
-        <button class="bottom-nav-item btn-nav-primary" id="btn-mobile-new-tx" aria-label="Adicionar nova movimentação">
-            <span class="nav-icon" aria-hidden="true">➕</span>
+        <button type="button" class="bottom-nav-item btn-nav-primary" id="btn-mobile-new-tx" aria-label="Anotar nova movimentação">
+            <span class="icon-slot" data-icon="plus"></span>
         </button>
-        <button class="bottom-nav-item" data-tab-target="graficos" aria-label="Aba Gráficos e Análises">
-            <span class="nav-icon" aria-hidden="true">📈</span>
-            <span>Gráficos</span>
+        <button type="button" class="bottom-nav-item" data-view-target="planejar" aria-label="Planejar">
+            <span class="icon-slot" data-icon="plan"></span>
+            <span>Planejar</span>
         </button>
-        <button class="bottom-nav-item" data-tab-target="config" aria-label="Aba Configurações e Perfil">
-            <span class="nav-icon" aria-hidden="true">⚙️</span>
-            <span>Config</span>
+        <button type="button" class="bottom-nav-item" data-view-target="ajustes" aria-label="Ajustes">
+            <span class="icon-slot" data-icon="settings"></span>
+            <span>Ajustes</span>
         </button>
     </nav>
 
+    <script src="./assets/js/icons.js"></script>
     <script src="./assets/js/a11y.js"></script>
     <script src="./assets/js/voice.js"></script>
     <script src="./assets/js/app.js"></script>

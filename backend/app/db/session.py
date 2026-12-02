@@ -33,8 +33,8 @@ def build_engine_config(raw_url: str) -> tuple[URL, dict]:
     query.pop("channel_binding", None)
 
     connect_args: dict = {
-        "timeout": 8,
-        "command_timeout": 20,
+        "timeout": 15,
+        "command_timeout": 25,
         "statement_cache_size": 0,
         "prepared_statement_cache_size": 0,
         "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4()}__",
@@ -73,7 +73,12 @@ async def ensure_schema() -> None:
             return
         from app.models.models import init_db  # import tardio evita dependência circular
 
-        await init_db()
+        try:
+            await init_db()
+        except (OSError, TimeoutError):
+            # Retry único para absorver o wake-up (auto-suspend) do Neon Serverless.
+            await asyncio.sleep(0.8)
+            await init_db()
         _schema_ready = True
 
 

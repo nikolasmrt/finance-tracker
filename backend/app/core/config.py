@@ -59,6 +59,7 @@ class Settings:
     jwt_secret: str
     jwt_algorithm: str
     access_token_minutes: int
+    session_refresh_threshold_minutes: int
     cookie_name: str
     cookie_secure: bool
     cors_origins: tuple[str, ...]
@@ -105,7 +106,10 @@ def load_settings() -> Settings:
         database_url=os.getenv("DATABASE_URL"),
         jwt_secret=jwt_secret,
         jwt_algorithm="HS256",
-        access_token_minutes=60 * 24 * 7,
+        access_token_minutes=int(os.getenv("ACCESS_TOKEN_MINUTES", str(60 * 24 * 30))),
+        session_refresh_threshold_minutes=int(
+            os.getenv("SESSION_REFRESH_THRESHOLD_MINUTES", str(60 * 12))
+        ),
         cookie_name="access_token",
         cookie_secure=is_production,
         cors_origins=tuple(dict.fromkeys(origins)),

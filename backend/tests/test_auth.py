@@ -98,3 +98,73 @@ def test_login_invalid_credentials(client):
         },
     )
     assert res.status_code == 401
+
+
+def test_login_remember_me_and_me_no_store_header(client):
+    unique_email = f"remember_{uuid.uuid4().hex[:8]}@example.com"
+    reg = client.post(
+        "/api/register",
+        json={
+            "name": "Persistent User",
+            "email": unique_email,
+            "password": "strongPassword123",
+        },
+    )
+    assert reg.status_code == 201
+
+    login_res = client.post(
+        "/api/login",
+        json={
+            "email": unique_email,
+            "password": "strongPassword123",
+            "remember_me": True,
+        },
+    )
+    assert login_res.status_code == 200
+    assert "access_token" in login_res.cookies
+
+    me_res = client.get("/api/me")
+    assert me_res.status_code == 200
+    assert "no-store" in me_res.headers.get("cache-control", "")
+
+
+def test_maybe_refresh_auth_cookie_behavior():
+    from types import SimpleNamespace
+    from fastapi import Response
+    from starlette.requests import Request
+    from datetime import datetime, timedelta, timezone
+    import jwt
+
+    from app.core.config import settings
+    from app.core.security import maybe_refresh_auth_cookie
+
+    now = datetime.now(timezone.utc)
+    old_iat = now - timedelta(minutes=settings.session_refresh_threshold_minutes + 30)
+    old_token = jwt.encode(
+        {
+            "sub": "123",
+            "email": "u@example.com",
+            "is_demo": False,
+            "iat": old_iat,
+            "exp": now + timedelta(days=10),
+        },
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/api/me",
+        "headers": [(b"cookie", f"{settings.cookie_name}={old_token}".encode())],
+    }
+    req = Request(scope)
+
+    real_user = SimpleNamespace(id=123, email="u@example.com", is_demo=False)
+    resp_real = Response()
+    assert maybe_refresh_auth_cookie(req, resp_real, real_user) is True
+    assert settings.cookie_name in resp_real.headers.get("set-cookie", "")
+
+    demo_user = SimpleNamespace(id=124, email="guest@demo.local", is_demo=True)
+    resp_demo = Response()
+    assert maybe_refresh_auth_cookie(req, resp_demo, demo_user) is False
